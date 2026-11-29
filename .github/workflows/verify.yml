@@ -1,0 +1,19 @@
+name: verify
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  docker-startup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the app
+        run: docker compose up -d --build
+      - name: App answers on port 3000 without any keys or env file
+        run: |
+          sleep 3
+          curl -fsS http://localhost:3000/ | grep -q "KitchenSync"
+      - name: Tear down
+        run: docker compose down
