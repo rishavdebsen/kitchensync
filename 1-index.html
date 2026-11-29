@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KitchenSync (DEMO)</title>
+<style>
+:root{--green:#0f6b4f;--bg:#f6f4ef;--card:#fff;--ink:#1c1c1c;--mut:#6b6b6b;--amber:#b45309;--red:#b91c1c;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;}
+body{background:var(--bg);color:var(--ink);max-width:480px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;}
+.demobar{background:var(--amber);color:#fff;text-align:center;font-size:12px;padding:6px 10px;font-weight:600;}
+header{background:var(--green);color:#fff;padding:14px 16px;}
+header h1{font-size:20px;}header p{font-size:12px;opacity:.9;margin-top:2px;}
+nav{display:flex;background:#fff;border-bottom:1px solid #e5e1d8;}
+nav button{flex:1;padding:12px 4px;background:none;border:none;font-size:14px;font-weight:600;color:var(--mut);border-bottom:3px solid transparent;cursor:pointer;}
+nav button.on{color:var(--green);border-bottom-color:var(--green);}
+main{flex:1;padding:14px;}
+.card{background:var(--card);border:1px solid #e5e1d8;border-radius:12px;padding:14px;margin-bottom:12px;}
+.card h2{font-size:15px;margin-bottom:8px;}
+.mic{width:110px;height:110px;border-radius:50%;background:var(--green);border:none;color:#fff;font-size:44px;display:block;margin:14px auto;cursor:pointer;box-shadow:0 4px 14px rgba(15,107,79,.35);}
+.mic.listening{background:var(--red);animation:pulse 1s infinite;}
+@keyframes pulse{50%{transform:scale(1.06);}}
+.hint{text-align:center;font-size:12px;color:var(--mut);margin-bottom:8px;}
+.transcript{background:#eef4f1;border-radius:10px;padding:10px;font-size:14px;min-height:40px;margin-bottom:10px;}
+.draft li{margin:6px 0 6px 18px;font-size:14px;}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed #e5e1d8;font-size:14px;}
+.row:last-child{border-bottom:none;}
+.btn{background:var(--green);color:#fff;border:none;border-radius:9px;padding:9px 14px;font-size:14px;font-weight:600;cursor:pointer;}
+.btn.ghost{background:#eef4f1;color:var(--green);}
+.btn.warn{background:var(--red);}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+.pill{display:inline-block;background:#eef4f1;color:var(--green);border-radius:20px;padding:5px 11px;font-size:13px;margin:3px 3px 0 0;cursor:pointer;border:1px solid transparent;}
+.say{background:#fff8ec;border:1px solid #f0dfba;border-radius:10px;padding:10px;font-size:14px;margin-bottom:10px;}
+.say b{color:var(--amber);}
+input{width:100%;padding:9px;border:1px solid #ddd6c8;border-radius:9px;font-size:14px;margin:4px 0 10px;}
+label{font-size:12px;color:var(--mut);font-weight:600;}
+.big{font-size:22px;font-weight:700;}
+.good{color:var(--green);font-weight:700;}
+.bad{color:var(--red);font-weight:700;}
+.tag{font-size:10px;background:#f0dfba;color:#7c4a03;border-radius:4px;padding:1px 5px;font-weight:700;vertical-align:middle;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+td,th{padding:6px 4px;border-bottom:1px solid #eee7d8;text-align:left;}
+th{color:var(--mut);font-size:11px;text-transform:uppercase;}
+footer{font-size:11px;color:var(--mut);text-align:center;padding:10px;}
+#log{font-size:12px;color:var(--mut);}
+#log div{padding:3px 0;border-bottom:1px dotted #e5e1d8;}
+</style>
+</head>
+<body>
+<div class="demobar">DEMO PROTOTYPE - simulated stores and wallet. No real orders, no real money.</div>
+<header><h1>KitchenSync</h1><p>One kitchen, no daily chasing. Speak, confirm, done.</p></header>
+<nav>
+<button id="tabCook" class="on" onclick="showTab('cook')">Cook</button>
+<button id="tabOwner" onclick="showTab('owner')">Owner</button>
+<button id="tabPlan" onclick="showTab('plan')">Monthly Plan</button>
+</nav>
+<main>
+<section id="cook">
+  <div class="card">
+    <h2>Speak your request <span class="tag">VOICE FIRST</span></h2>
+    <div class="hint">Try: "kal ke liye aadha kilo paneer aur do kilo pyaaz chahiye" - or "doodh khatam" - or "ek kilo pyaaz bacha hai"</div>
+    <button class="mic" id="micBtn" onclick="toggleMic()" aria-label="Speak"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3" fill="#fff" stroke="none"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/></svg></button>
+    <div class="hint" id="micState">Tap the mic and speak</div>
+    <label for="langSel">Cook's language</label>
+    <select id="langSel" onchange="S.lang=this.value" style="width:100%;padding:8px;border:1px solid #ddd6c8;border-radius:9px;margin-bottom:8px">
+      <option value="hi-IN">Hindi / Hinglish</option>
+      <option value="en-IN">English</option>
+    </select>
+    <div class="transcript" id="transcript">Transcript will appear here.</div>
+    <div class="say" id="sayBox" style="display:none"><b>App says:</b> <span id="sayText"></span></div>
+    <div class="btnrow">
+      <button class="btn ghost" onclick="undo()">Undo last change</button>
+      <button class="btn ghost" onclick="clearTranscript()">Clear</button>
+    </div>
+  </div>
+  <div class="card" id="draftCard" style="display:none">
+    <h2>Confirm this list</h2>
+    <ul class="draft" id="draftList"></ul>
+    <div class="hint">Say "haan" to confirm, "nahi, ..." to correct, or use the buttons.</div>
+    <div class="btnrow">
+      <button class="btn" onclick="confirmDraft()">Confirm (haan)</button>
+      <button class="btn ghost" onclick="editDraft()">Edit</button>
+      <button class="btn warn" onclick="discardDraft()">Discard</button>
+    </div>
+  </div>
+  <div class="card" id="whenCard" style="display:none">
+    <h2>When should it arrive?</h2>
+    <label for="schedTime">Schedule for</label>
+    <input type="datetime-local" id="schedTime">
+    <div class="btnrow">
+      <button class="btn" onclick="placeOrder(false)">Abhi (now)</button>
+      <button class="btn ghost" onclick="placeOrder(true)">Schedule for this time</button>
+    </div>
+  </div>
+  <div class="card" id="testCard" style="display:none">
+    <h2>Self-test results</h2>
+    <div id="testList"></div>
+  </div>
+  <div class="card">
+    <h2>No mic? Tap to pick (fallback)</h2>
+    <div id="pickList"></div>
+    <div class="hint" style="text-align:left;margin-top:6px">Shown automatically if speech is unclear twice.</div>
+  </div>
+  <div class="card">
+    <h2>Stock at home</h2>
+    <div id="stockList"></div>
+  </div>
+  <div class="card">
+    <h2>Activity</h2>
+    <div id="log"></div>
+  </div>
+</section>
+<section id="owner" style="display:none">
+  <div class="card">
+    <h2>Wallet <span class="tag">DEMO FUNDS</span></h2>
+    <div class="big">&#8377;<span id="walletBal">0</span></div>
+    <div class="btnrow"><button class="btn ghost" onclick="addFunds()">Add &#8377;1,000 demo funds</button></div>
+  </div>
+  <div class="card">
+    <h2>Store connections <span class="tag">SIMULATED</span></h2>
+    <div id="storeConn"></div>
+    <div class="hint" style="text-align:left">Stand-ins for real integrations. Live prices and payments need supported store integrations.</div>
+  </div>
+  <div class="card">
+    <h2>Spending rules</h2>
+    <label>Auto-approve limit (&#8377; per order)</label>
+    <input type="number" id="limitInput" value="500" onchange="setLimit(this.value)">
+    <label>Monthly budget (&#8377;)</label>
+    <input type="number" id="budgetInput" value="8000" onchange="setBudget(this.value)">
+    <div class="row"><span>Automatic ordering</span><button class="btn ghost" id="autoBtn" onclick="toggleAuto()">OFF</button></div>
+    <div class="hint" style="text-align:left;margin-top:6px">Auto-ordering stays off until you enable it. Above the limit, every order needs your tap.</div>
+  </div>
+  <div class="card">
+    <h2>Waiting for your approval</h2>
+    <div id="approvals"><div class="hint" style="text-align:left">Nothing waiting.</div></div>
+  </div>
+  <div class="card">
+    <h2>Orders</h2>
+    <div class="btnrow"><button class="btn ghost" onclick="runScheduled()">Run scheduled now (test control: ignores clock)</button></div>
+    <div id="orders"><div class="hint" style="text-align:left">No orders yet.</div></div>
+  </div>
+</section>
+<section id="plan" style="display:none">
+  <div class="card">
+    <h2>Household</h2>
+    <label>People</label>
+    <input type="number" id="hhSize" value="4" onchange="renderPlan()">
+  </div>
+  <div class="card">
+    <h2>Usual dishes (times per week)</h2>
+    <div id="dishList"></div>
+  </div>
+  <div class="card">
+    <h2>Estimated monthly needs <span class="tag">RANGE</span></h2>
+    <table><thead><tr><th>Item</th><th>Per month</th></tr></thead><tbody id="planTable"></tbody></table>
+    <div class="hint" style="text-align:left;margin-top:8px">Estimates from your dishes. Guests and festivals change them - treat as ranges, adjusted when the cook corrects.</div>
+  </div>
+</section>
+</main>
+<footer>KitchenSync demo - fictional data, stored only in this browser. Voice input uses your browser's speech service, which may process audio on its servers.</footer>
+<script>
+/* ============ DEMO DATA (all fictional, labelled DEMO) ============ */
+const WORDS={pyaaz:'onion',pyaz:'onion',onion:'onion',onions:'onion',doodh:'milk',milk:'milk',paneer:'paneer',aloo:'potato',potato:'potato',tamatar:'tomato',tomato:'tomato',dal:'dal',chawal:'rice',rice:'rice',atta:'atta',tel:'oil',oil:'oil',anda:'eggs',eggs:'eggs',haldi:'turmeric',cheeni:'sugar',sugar:'sugar'};
+const NUMS={aadha:0.5,half:0.5,dedh:1.5,dhai:2.5,ek:1,do:2,teen:3,chaar:4,paanch:5,chhe:6,aath:8,das:10,one:1,two:2,three:3,four:4,five:5,six:6,eight:8,ten:10};
+const RECIPES={
+ 'Dal tadka':{dal:0.06,onion:0.05,tomato:0.05,oil:0.01},
+ 'Paneer curry':{paneer:0.125,onion:0.1,tomato:0.1,oil:0.015},
+ 'Aloo sabzi':{potato:0.15,onion:0.05,oil:0.01,turmeric:0.002},
+ 'Chawal':{rice:0.09},
+ 'Roti':{atta:0.1},
+ 'Egg curry':{eggs:0.15,onion:0.1,tomato:0.08,oil:0.012},
+ 'Doodh (daily)':{milk:0.25},
+ 'Veg khichdi':{rice:0.06,dal:0.04,potato:0.05,oil:0.008},
+ 'Aloo paratha':{atta:0.09,potato:0.1,oil:0.01},
+ 'Dal fry':{dal:0.07,onion:0.06,tomato:0.06,oil:0.012}};
+const DISH_DEFAULT={'Dal tadka':3,'Chawal':4,'Roti':5,'Paneer curry':1,'Aloo sabzi':2,'Doodh (daily)':7};
+const STORES=[
+ {name:'Instamart',fee:25,min:99,prices:{onion:32,milk:27,paneer:95,potato:24,tomato:28,dal:95,rice:52,atta:45,oil:140,eggs:72,turmeric:30,sugar:42}},
+ {name:'Zepto',fee:19,min:99,prices:{onion:35,milk:26,paneer:92,potato:26,tomato:25,dal:99,rice:55,atta:43,oil:138,eggs:75,turmeric:28,sugar:44}},
+ {name:'Blinkit',fee:30,min:149,prices:{onion:30,milk:28,paneer:98,potato:22,tomato:30,dal:92,rice:50,atta:47,oil:145,eggs:70,turmeric:32,sugar:40}}];
+let S={stock:{onion:1,milk:2,paneer:0,tomato:0.5,dal:0.5,rice:2,atta:3,oil:1,eggs:12},
+ wallet:2000,limit:500,budget:8000,auto:false,spent:0,
+ draft:null,history:[],orders:[],pending:[],fails:0,listening:false};
+let rec=null;
+const $=id=>document.getElementById(id);
+function showTab(t){['cook','owner','plan'].forEach(x=>{$(x).style.display=x===t?'block':'none';$('tab'+x[0].toUpperCase()+x.slice(1)).className=x===t?'on':'';});}
+function log(m){const d=document.createElement('div');d.textContent=new Date().toLocaleTimeString()+' - '+m;$('log').prepend(d);}
+function say(t){$('sayBox').style.display='block';$('sayText').textContent=t;
+ try{const u=new SpeechSynthesisUtterance(t);u.lang=/kilo|pyaaz| hai|karo|boliye|sahi|kharidna|theek/i.test(t)?'hi-IN':'en-IN';speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}}
+function pushHist(){S.history.push(JSON.stringify({stock:S.stock,wallet:S.wallet,draft:S.draft,orders:S.orders,pending:S.pending,spent:S.spent}));if(S.history.length>30)S.history.shift();}
+function undo(){const h=S.history.pop();if(!h){say('Kuch bhi undo karne ke liye nahi hai.');return;}
+ const p=JSON.parse(h);S.stock=p.stock;S.wallet=p.wallet;S.draft=p.draft;S.orders=p.orders;S.pending=p.pending;S.spent=p.spent;
+ renderAll();say('Pichla change wapas kar diya.');log('Undo done.');}
+function clearTranscript(){$('transcript').textContent='Transcript will appear here.';S.fails=0;}
+function guessUnit(item){return item==='eggs'?'pieces':(item==='milk'||item==='oil')?'litre':'kg';}
+function normUnit(u,item){if(!u)return guessUnit(item);if(u==='kilo'||u==='kilos')return 'kg';if(u==='grams')return 'gram';if(u==='litres'||u==='liter')return 'litre';if(u==='packets')return 'packet';return u;}
+function toKg(item,qty,unit){return unit==='gram'?qty/1000:qty;}
+/* ============ PARSER: Hinglish voice -> structured request ============ */
+function parse(text){
+ const t=' '+text.toLowerCase().replace(/[.,!?]/g,'')+' ';
+ const out={items:[],stockSet:[],stockZero:[],dish:null,confirm:null,undo:false};
+ if(/wapas|undo/.test(t))out.undo=true;
+ if(/^\s*(haan|han|yes|sahi hai|theek hai)\b/.test(t))out.confirm='yes';
+ if(/^\s*(nahi|no)\b/.test(t))out.confirm='no';
+ const cookIntent=/banana|banegi|banao|cook|bana/.test(t);
+ if(cookIntent){
+  for(const d in RECIPES){if(t.includes(d.toLowerCase())){out.dish=d;break;}}
+  if(!out.dish){for(const d in RECIPES){const key=d.toLowerCase().split(' ')[0];
+   if(t.includes(' '+key)){out.dish=d;break;}}}}
+ for(const w in WORDS){
+  const item=WORDS[w];
+  const numPat='([0-9]+(?:\\.[0-9]+)?|'+Object.keys(NUMS).join('|')+')';
+  const re=new RegExp(numPat+'\\s*(kilo|kilos|kg|gram|grams|litre|litres|liter|packet|packets|dozen|pieces)?\\s*'+w+'\\b','g');
+  const m=re.exec(t);
+  const mentioned=t.includes(' '+w);
+  if(!mentioned)continue;
+  if(m){
+   const qty=NUMS[m[1]]!==undefined?NUMS[m[1]]:parseFloat(m[1]);
+   const unit=normUnit(m[2],item);
+   if(/bacha hai|bacha\b|bachi hai/.test(t))out.stockSet.push({item,qty,unit});
+   else out.items.push({item,qty,unit});
+  }else if(/khatam/.test(t))out.stockZero.push(item);
+  else out.items.push({item,qty:null,unit:guessUnit(item)});}
+ return out;}
+/* ============ VOICE ============ */
+function toggleMic(){
+ if(S.listening){try{rec.stop();}catch(e){}return;}
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){say('Speech recognition is not available in this browser. Use tap-to-pick below.');log('No speech recognition; fallback offered.');return;}
+ rec=new SR();rec.lang=S.lang||'hi-IN';rec.interimResults=false;
+ rec.onstart=()=>{S.listening=true;$('micBtn').classList.add('listening');$('micState').textContent='Listening... tap again to stop';};
+ rec.onend=()=>{S.listening=false;$('micBtn').classList.remove('listening');$('micState').textContent='Tap the mic and speak';};
+ rec.onerror=()=>{handleFail();};
+ rec.onresult=e=>{const r=e.results[0][0];$('transcript').textContent='"'+r.transcript+'"';
+  if(r.confidence&&r.confidence<0.45){handleFail();return;}
+  S.fails=0;handle(parse(r.transcript),r.transcript);};
+ try{rec.start();}catch(e){}}
+function handleFail(){S.fails++;
+ if(S.fails>=2){say('Mujhe saaf sunai nahi diya. Neeche se item choose kar lijiye.');log('2 unclear attempts: tap-to-pick fallback.');}
+ else say('Mujhe saaf sunai nahi diya. Phir se boliye?');}
+function descItems(items){return items.map(i=>i.qty+' '+(i.unit==='kg'?'kilo':i.unit)+' '+i.item).join(', ');}
+function mergeItems(draftItems,newItems){
+ newItems.forEach(n=>{const i=draftItems.findIndex(d=>d.item===n.item);
+  if(i>=0)draftItems[i]=n;else draftItems.push(n);});
+ return draftItems;}
+function handle(p){
+ if(p.undo){undo();return;}
+ if(p.confirm==='yes'&&S.draft){confirmDraft();return;}
+ if(p.confirm==='no'&&S.draft){
+  if(p.items.length){pushHist();S.draft.items=mergeItems(S.draft.items,p.items);renderDraft();
+   say('Badal diya: '+descItems(S.draft.items)+'. Sahi hai?');}
+  else{say('Theek hai, kya badalna hai? Boliye, jaise "ek kilo pyaaz".');log('Cook declined; waiting for correction.');}
+  return;}
+ if(S.draft&&p.items.length){pushHist();S.draft.items=mergeItems(S.draft.items,p.items);renderDraft();
+  say('Badal diya: '+descItems(S.draft.items)+'. Sahi hai?');return;}
+ if(p.stockSet.length||p.stockZero.length){pushHist();
+  p.stockSet.forEach(s=>{S.stock[s.item]=s.qty;});
+  p.stockZero.forEach(i=>{S.stock[i]=0;});
+  const parts=[];if(p.stockSet.length)parts.push(p.stockSet.map(s=>s.qty+' '+s.unit+' '+s.item).join(', '));
+  if(p.stockZero.length)parts.push(p.stockZero.join(', ')+' khatam');
+  say('Theek hai, stock update kar diya: '+parts.join(', '));log('Stock updated by voice.');renderStock();return;}
+ if(p.dish){pushHist();
+  const hh=parseInt($('hhSize').value)||4;const items=[];
+  for(const ing in RECIPES[p.dish]){const need=RECIPES[p.dish][ing]*hh;const have=S.stock[ing]||0;
+   const buy=Math.max(0,need-have);
+   if(buy>0)items.push({item:ing,qty:Math.round(buy*100)/100,unit:guessUnit(ing),fromRecipe:true});}
+  if(!items.length){say('Sab kuch ghar par hai. Kuch kharidna nahi.');return;}
+  S.draft={items:items,kind:'recipe'};renderDraft();
+  say(p.dish+' ke liye, stock ghatane ke baad kharidna hai: '+descItems(items)+'. Sahi hai?');return;}
+ if(p.items.length){
+  const unclear=p.items.filter(i=>i.qty===null);
+  if(unclear.length){say(unclear.map(i=>i.item).join(', ')+' - kitna chahiye? Boliye, jaise "do kilo".');log('Ambiguous quantity; asked aloud.');return;}
+  pushHist();S.draft={items:p.items,kind:'buy'};renderDraft();
+  say(descItems(p.items)+' kharidna hai. Sahi hai?');return;}
+ handleFail();}
+/* ============ DRAFT / ORDER (simulated stores + wallet, DEMO only) ============ */
+function renderDraft(){const d=S.draft;
+ if(!d){$('draftCard').style.display='none';return;}
+ $('draftCard').style.display='block';
+ $('draftList').innerHTML=d.items.map(i=>'<li>'+i.qty+' '+i.unit+' '+i.item+(i.fromRecipe?' <span class="tag">recipe-stock</span>':'')+'</li>').join('');}
+function editDraft(){const v=prompt('Edit as "qty unit item, qty unit item" (e.g. 1 kg paneer, 2 kg onion):',
+ S.draft.items.map(i=>i.qty+' '+i.unit+' '+i.item).join(', '));
+ if(!v)return;pushHist();
+ S.draft.items=v.split(',').map(p=>{const a=p.trim().split(/\s+/);
+  return{qty:parseFloat(a[0]),unit:a[1]||'kg',item:a.slice(2).join(' ')||a[1]};});
+ renderDraft();say('Badal diya. Sahi hai?');}
+function discardDraft(){pushHist();S.draft=null;renderDraft();$('whenCard').style.display='none';say('Theek hai, cancel kar diya.');}
+function confirmDraft(){if(!S.draft)return;$('whenCard').style.display='block';say('Abhi order karna hai, ya baad mein?');}
+function priceBasket(items){const res=[];
+ for(const st of STORES){let sub=0,ok=true;
+  for(const i of items){const p=st.prices[i.item];
+   if(p===undefined||(st.oos||[]).indexOf(i.item)>=0){ok=false;break;}
+   sub+=p*toKg(i.item,i.qty,i.unit);}
+  if(!ok)continue;
+  const total=Math.round(sub+(sub<st.min?st.min-sub:0)+st.fee);
+  res.push({store:st.name,total:total,fee:st.fee});}
+ res.sort((a,b)=>a.total-b.total);return res;}
+function placeOrder(scheduled){
+ if(!S.draft)return;
+ const items=S.draft.items;
+ const sig=descItems(items);
+ const dup=S.pending.some(o=>descItems(o.items)===sig)||
+  S.orders.some(o=>descItems(o.items)===sig&&o.status!=='Cancelled'&&o.status.indexOf('Blocked')!==0);
+ if(dup){S.draft=null;renderDraft();$('whenCard').style.display='none';
+  say('Yeh same order pehle se list mein hai. Duplicate nahi banaya.');log('Duplicate order blocked.');return;}
+ const opts=priceBasket(items);
+ if(!opts.length){say('Koi bhi store in items ko nahi de pa raha. List chhota karke try kijiye.');return;}
+ const best=opts[0];pushHist();
+ let whenLabel='Abhi',fireAt=null;
+ if(scheduled){const v=$('schedTime').value;
+  fireAt=v?Date.parse(v):null;
+  whenLabel=v?('Scheduled: '+new Date(v).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})):'Scheduled';}
+ const order={id:'DEMO-'+Math.floor(Math.random()*9000+1000),items:items,best:best,
+  when:whenLabel,fireAt:fireAt,status:'Pending'};
+ S.draft=null;renderDraft();$('whenCard').style.display='none';
+ if(best.total>S.wallet){order.status='Blocked - low wallet';S.orders.push(order);
+  say('Wallet mein paisa kam hai. Owner ko top-up karna hoga. Order nahi hua.');
+  log('Order blocked: low wallet.');renderAll();return;}
+ if(S.spent+best.total>S.budget){order.status='Blocked - over budget';S.orders.push(order);
+  say('Monthly budget cross ho jayega. Order nahi hua.');renderAll();return;}
+ if(best.total>S.limit||!S.auto){order.status=scheduled?'Scheduled - needs approval':'Needs approval';
+  S.pending.push(order);
+  say('Yeh limit ke upar hai ya auto-order band hai. Owner approval ke baad order hoga.');
+  renderAll();return;}
+ finishOrder(order);}
+function finishOrder(o){
+ o.status=o.when==='Abhi'?'Placed (DEMO)':'Scheduled (DEMO)';
+ if(o.when==='Abhi'){S.wallet-=o.best.total;S.spent+=o.best.total;}
+ S.orders.push(o);
+ say(o.when==='Abhi'
+  ?'Demo order ho gaya '+o.best.store+' se: '+descItems(o.items)+'. Total Rs '+o.best.total+'. Yeh demo hai, koi real order nahi.'
+  :'Schedule ho gaya. Jab time aayega, price, stock aur wallet dobara check honge, phir order hoga.');
+ log((o.when==='Abhi'?'DEMO order placed':'Scheduled')+' at '+o.best.store+' Rs '+o.best.total+' (no real money).');
+ renderAll();}
+function approve(i){const o=S.pending.splice(i,1)[0];if(!o)return;pushHist();
+ if(o.best.total>S.wallet){say('Wallet low hai. Pehle top-up kijiye.');S.pending.push(o);renderAll();return;}
+ finishOrder(o);}
+function cancelOrder(i){pushHist();const o=S.orders[i];
+ if(o.status.indexOf('Scheduled')===0){o.status='Cancelled';say('Scheduled order cancel kar diya.');}
+ else say('Sirf scheduled orders cancel ho sakte hain.');
+ renderAll();}
+function fireCheck(o){
+ const opts=priceBasket(o.items);
+ if(!opts.length){o.status='Needs review - item unavailable';S.pending.push(o);
+  say(o.id+': ab koi store nahi de pa raha. Owner review chahiye.');return false;}
+ if(S.spent+opts[0].total>S.budget){o.status='Needs review - over budget';S.pending.push(o);
+  say(o.id+': monthly budget cross ho jayega, owner review chahiye.');return false;}
+ if(opts[0].total>S.wallet){o.status='Needs review - wallet low';S.pending.push(o);
+  say(o.id+': wallet low, owner review chahiye.');return false;}
+ if(opts[0].store!==o.best.store||opts[0].total!==o.best.total){
+  o.status='Needs approval - price changed';o.best=opts[0];S.pending.push(o);
+  say(o.id+': price badal gayi, dobara approval chahiye.');return false;}
+ o.status='Placed (DEMO)';o.when='Fired (DEMO)';S.wallet-=opts[0].total;S.spent+=opts[0].total;
+ say(o.id+': scheduled order placed (DEMO) at '+opts[0].store+' Rs '+opts[0].total+'. No real money.');
+ return true;}
+function checkDue(force){let fired=false;
+ S.orders.filter(o=>o.status==='Scheduled (DEMO)'&&(force||(o.fireAt&&o.fireAt<=Date.now())))
+  .forEach(o=>{pushHist();fireCheck(o);fired=true;});
+ if(fired){log('Scheduled orders re-checked.');renderAll();}}
+function runScheduled(){const due=S.orders.filter(o=>o.status==='Scheduled (DEMO)');
+ if(!due.length){say('Koi scheduled order nahi hai.');return;}
+ checkDue(true);}
+setInterval(()=>{try{checkDue(false);}catch(e){}},15000);
+/* ============ OWNER ACTIONS ============ */
+function addFunds(){pushHist();S.wallet+=1000;say('Rs 1,000 demo funds added. Real money nahi hai.');renderAll();}
+function setLimit(v){S.limit=parseFloat(v)||0;}
+function setBudget(v){S.budget=parseFloat(v)||0;}
+function toggleAuto(){S.auto=!S.auto;
+ say(S.auto?'Automatic ordering on. Limit ke andar orders khud honge.':'Automatic ordering off.');renderAll();}
+/* ============ RENDER ============ */
+function renderStock(){$('stockList').innerHTML=Object.keys(S.stock).map(k=>
+ '<div class="row"><span>'+k+'</span><span class="'+(S.stock[k]<=0?'bad':'')+'">'+
+ (S.stock[k]<=0?'khatam':S.stock[k]+' '+guessUnit(k))+'</span></div>').join('');}
+function renderStores(){$('storeConn').innerHTML=STORES.map(s=>
+ '<div class="row"><span>'+s.name+' <span class="tag">DEMO</span></span><span class="good">Connected (simulated)</span></div>').join('');}
+function renderOwner(){$('walletBal').textContent=S.wallet.toLocaleString('en-IN');
+ $('autoBtn').textContent=S.auto?'ON':'OFF';$('autoBtn').className=S.auto?'btn':'btn ghost';
+ $('approvals').innerHTML=S.pending.length?S.pending.map((o,i)=>
+  '<div class="row"><span>'+descItems(o.items)+' - '+o.best.store+' Rs '+o.best.total+' ('+o.status+')</span>'+
+  '<span><button class="btn" onclick="approve('+i+')">Approve</button></span></div>').join('')
+  :'<div class="hint" style="text-align:left">Nothing waiting.</div>';
+ $('orders').innerHTML=S.orders.length?S.orders.map((o,i)=>
+  '<div class="row"><span>'+o.id+': '+descItems(o.items)+' - '+o.best.store+' Rs '+o.best.total+' - '+o.when+' - <b>'+o.status+'</b></span>'+
+  (o.status.indexOf('Scheduled')===0?'<button class="btn warn" onclick="cancelOrder('+i+')">Cancel</button>':'')+'</div>').join('')
+  :'<div class="hint" style="text-align:left">No orders yet.</div>';}
+const PICKS=['pyaaz','doodh','paneer','aloo','tamatar','dal','chawal','atta','tel','anda'];
+function renderPick(){$('pickList').innerHTML=PICKS.map(w=>'<span class="pill" onclick="pick(\''+w+'\')">'+w+'</span>').join('');}
+function pick(w){const q=prompt('Kitna '+w+'? (e.g. "2 kg" ya "aadha kilo")');
+ if(!q)return;handle(parse(q+' '+w+' chahiye'));}
+let dishQty={};for(const d in DISH_DEFAULT)dishQty[d]=DISH_DEFAULT[d];
+function dishAdj(d,n){dishQty[d]=Math.max(0,(dishQty[d]||0)+n);renderPlan();}
+function renderPlan(){const hh=parseInt($('hhSize').value)||4;
+ $('dishList').innerHTML=Object.keys(RECIPES).map(d=>
+  '<div class="row"><span>'+d+'</span><span>'+
+  '<button class="btn ghost" onclick="dishAdj(\''+d+'\',-1)">-</button> '+
+  '<b>'+(dishQty[d]||0)+'</b> '+
+  '<button class="btn ghost" onclick="dishAdj(\''+d+'\',1)">+</button></span></div>').join('');
+ const totals={};
+ for(const d in RECIPES){const per=(dishQty[d]||0)*4.3;
+  for(const ing in RECIPES[d]){totals[ing]=(totals[ing]||0)+RECIPES[d][ing]*hh*per;}}
+ $('planTable').innerHTML=Object.keys(totals).sort((a,b)=>totals[b]-totals[a]).map(ing=>{
+  const v=totals[ing];const u=guessUnit(ing);
+  const lo=Math.round(v*0.85*10)/10,hi=Math.round(v*1.2*10)/10;
+  return '<tr><td>'+ing+'</td><td>'+lo+' - '+hi+' '+u+'</td></tr>';}).join('');}
+function saveState(){try{localStorage.setItem('kitchensync-demo',JSON.stringify({
+ stock:S.stock,wallet:S.wallet,limit:S.limit,budget:S.budget,auto:S.auto,spent:S.spent,
+ orders:S.orders,pending:S.pending,dishQty:dishQty}));}catch(e){}}
+function loadState(){try{const v=localStorage.getItem('kitchensync-demo');if(!v)return;
+ const p=JSON.parse(v);S.stock=p.stock||S.stock;S.wallet=p.wallet!=null?p.wallet:S.wallet;
+ S.limit=p.limit!=null?p.limit:S.limit;S.budget=p.budget!=null?p.budget:S.budget;
+ S.auto=!!p.auto;S.spent=p.spent||0;S.orders=p.orders||[];S.pending=p.pending||[];
+ if(p.dishQty)dishQty=p.dishQty;}catch(e){}}
+function renderAll(){renderStock();renderStores();renderOwner();renderPick();renderPlan();saveState();}
+(function(){const d=new Date();d.setDate(d.getDate()+1);d.setHours(8,0,0,0);
+ const p=n=>String(n).padStart(2,'0');
+ const el=$('schedTime');if(el)el.value=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':00';})();
+loadState();
+if(location.hash){const h=location.hash.slice(1);if(['cook','owner','plan'].includes(h))showTab(h);}
+if(location.search.includes('fulltest')){
+ try{
+ localStorage.removeItem('kitchensync-demo');
+ S.wallet=2000;S.spent=0;S.orders=[];S.pending=[];S.history=[];S.draft=null;
+ S.stock={onion:1,milk:2,paneer:0,tomato:0.5,dal:0.5,rice:2,atta:3,oil:1,eggs:12};
+ S.budget=8000;S.limit=500;S.auto=false;
+ const T=[];const assert=(name,cond,detail)=>{T.push({name:name,pass:!!cond,detail:detail||''});};
+ const wStart=S.wallet;
+ // 1. buy request parses to a draft
+ handle(parse('aadha kilo paneer aur do kilo pyaaz chahiye'));
+ assert('buy request parsed',S.draft&&S.draft.items.length===2&&S.draft.items.some(i=>i.item==='onion'&&i.qty===2)&&S.draft.items.some(i=>i.item==='paneer'&&i.qty===0.5),JSON.stringify(S.draft&&S.draft.items));
+ // 2. single-item spoken correction preserves other items
+ handle(parse('nahi, ek kilo pyaaz'));
+ assert('correction preserves other items',S.draft&&S.draft.items.length===2&&S.draft.items.some(i=>i.item==='onion'&&i.qty===1)&&S.draft.items.some(i=>i.item==='paneer'&&i.qty===0.5),JSON.stringify(S.draft&&S.draft.items));
+ // 3. schedule for a past time, approve, then the clock check fires it once
+ confirmDraft();placeOrder(true);
+ assert('scheduled needs approval when auto off',S.pending.length===1&&S.pending[0].status.indexOf('Scheduled')===0,S.pending[0]&&S.pending[0].status);
+ approve(0);
+ assert('approved scheduled not charged yet',S.wallet===wStart&&S.orders.length===1&&S.orders[0].status==='Scheduled (DEMO)','wallet='+S.wallet);
+ S.orders[0].fireAt=Date.now()-1000;
+ checkDue(false);
+ const o1=S.orders[0];
+ assert('clock fired scheduled order',o1.status==='Placed (DEMO)'&&o1.when==='Fired (DEMO)',o1.status);
+ assert('charged exactly once at fire',S.wallet===wStart-o1.best.total,'wallet='+S.wallet+' expected '+(wStart-o1.best.total));
+ // 4. duplicate guard
+ const before=S.orders.length+S.pending.length;
+ handle(parse('aadha kilo paneer aur ek kilo pyaaz chahiye'));confirmDraft();placeOrder(false);
+ assert('duplicate blocked',S.orders.length+S.pending.length===before,'orders+pending='+(S.orders.length+S.pending.length)+' vs '+before);
+ S.pending=[];S.draft=null;
+ // 5. budget block
+ setBudget(S.spent+10);
+ handle(parse('do kilo chawal chahiye'));confirmDraft();placeOrder(false);
+ const blocked=S.orders[S.orders.length-1];
+ assert('over-budget order blocked',blocked&&blocked.status.indexOf('Blocked - over budget')===0&&S.wallet===wStart-o1.best.total,blocked&&blocked.status);
+ // 6. stock update by voice
+ handle(parse('doodh khatam'));
+ assert('stock zeroed by voice',S.stock.milk===0,'milk='+S.stock.milk);
+ // 7. recipe intent subtracts stock once
+ handle(parse('kal aloo sabzi banana hai'));
+ const r=S.draft;
+ assert('recipe intent net of stock',r&&r.kind==='recipe'&&r.items.some(i=>i.item==='potato'&&Math.abs(i.qty-0.6)<0.01)&&!r.items.some(i=>i.item==='onion'),JSON.stringify(r&&r.items));
+ discardDraft();
+ // 8. ambiguity asks, does not draft
+ handle(parse('pyaaz chahiye'));
+ assert('missing quantity asks aloud',S.draft===null&&$('sayText').textContent.indexOf('kitna')>=0,$('sayText').textContent);
+ // 9. cancel a scheduled order (clean state first)
+ setBudget(8000);S.pending=[];S.draft=null;
+ handle(parse('do kilo tamatar chahiye'));confirmDraft();placeOrder(true);approve(0);
+ const oc=S.orders[S.orders.length-1];
+ assert('second scheduled created',oc&&oc.status==='Scheduled (DEMO)',oc&&oc.status);
+ cancelOrder(S.orders.length-1);
+ assert('scheduled cancelled',oc.status==='Cancelled',oc.status);
+ // 10. revalidation catches a price change (clean state first)
+ S.pending=[];S.draft=null;
+ handle(parse('do kilo tamatar chahiye'));confirmDraft();placeOrder(true);approve(0);
+ const op=S.orders[S.orders.length-1];
+ const oldStore=op.best.store;STORES.forEach(s=>{s.prices.tomato=s.prices.tomato+50;});
+ op.fireAt=Date.now()-1000;checkDue(false);
+ assert('price change held for approval',op.status==='Needs approval - price changed'&&S.pending.indexOf(op)>=0,op.status+' was '+oldStore);
+ // 11. itemized pricing: onion 1kg + paneer 0.5kg -> Zepto 35+46=81, under 99 min, +19 fee = 118
+ const pA=priceBasket([{item:'onion',qty:1,unit:'kg'},{item:'paneer',qty:0.5,unit:'kg'}])[0];
+ assert('basket A priced from items (Zepto 118)',pA&&pA.store==='Zepto'&&pA.total===118,JSON.stringify(pA));
+ // 12. itemized pricing: rice 2kg -> Instamart 104+25=129 (different basket, different total)
+ const pB=priceBasket([{item:'rice',qty:2,unit:'kg'}])[0];
+ assert('basket B priced from items (129, not 118)',pB&&pB.total===129&&pB.total!==pA.total,JSON.stringify(pB));
+ // 13. auto-order enabled and under limit fires without approval
+ S.pending=[];S.draft=null;S.auto=true;setBudget(8000);
+ const w13=S.wallet;const o13=S.orders.length;
+ handle(parse('ek kilo dal chahiye'));confirmDraft();placeOrder(false);
+ const auto=S.orders[S.orders.length-1];
+ assert('auto order under limit fires alone',S.orders.length===o13+1&&S.pending.length===0&&auto.status==='Placed (DEMO)'&&S.wallet===w13-auto.best.total,auto.status+' wallet='+S.wallet);
+ // 14. auto on but over limit still needs approval
+ handle(parse('das kilo chawal chahiye'));confirmDraft();placeOrder(false);
+ assert('auto on, over limit held',S.pending.length===1&&S.pending[0].status==='Needs approval',S.pending[0]&&S.pending[0].status);
+ S.auto=false;S.pending=[];S.draft=null;
+ // 15. low wallet blocks
+ S.wallet=50;
+ handle(parse('do kilo aloo chahiye'));confirmDraft();placeOrder(false);
+ const lw=S.orders[S.orders.length-1];
+ assert('low wallet blocked, no charge',lw.status==='Blocked - low wallet'&&S.wallet===50,lw.status);
+ S.wallet=2000;
+ // 16. store availability revalidation at fire
+ S.pending=[];S.draft=null;
+ S.orders=S.orders.filter(o=>descItems(o.items)!=='2 kilo sugar');
+ handle(parse('do kilo cheeni chahiye'));confirmDraft();placeOrder(true);approve(0);
+ const oa=S.orders[S.orders.length-1];
+ const firstStore=oa.best.store;
+ STORES.forEach(s=>{if(s.name===firstStore)s.oos=['sugar'];});
+ oa.fireAt=Date.now()-1000;checkDue(false);
+ assert('availability change held at fire',oa.status==='Needs approval - price changed'&&oa.best.store!==firstStore,oa.status+' now '+oa.best.store);
+ // 17. all stores out -> item unavailable
+ S.pending=[];S.draft=null;
+ STORES.forEach(s=>{s.oos=['sugar'];});
+ handle(parse('do kilo cheeni chahiye'));confirmDraft();
+ const noOpts=priceBasket(S.draft.items);
+ assert('all stores out -> no basket',noOpts.length===0,'opts='+noOpts.length);
+ discardDraft();
+ STORES.forEach(s=>{s.oos=[];});
+ // render results
+ const passN=T.filter(x=>x.pass).length;
+ $('testCard').style.display='block';
+ $('testList').innerHTML=T.map(x=>'<div class="row"><span>'+(x.pass?'PASS':'FAIL')+' - '+x.name+'</span><span class="'+(x.pass?'good':'bad')+'">'+(x.pass?'ok':(x.detail||'fail'))+'</span></div>').join('');
+ document.title='SELFTEST '+passN+'/'+T.length+' PASS';
+ log('FULLTEST: '+passN+'/'+T.length+' assertions passed');
+ if(!location.search.includes('cookview'))showTab('owner');
+ renderAll();
+ }catch(e){document.title='SELFTEST ERROR: '+e.message;log('SELFTEST ERROR: '+e.message);}
+}
+renderAll();
+log('Demo loaded. Simulated stores and wallet ready.');
+</script>
+</body>
+</html>
