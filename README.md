@@ -10,6 +10,8 @@ Everything is simulated: stores (Instamart, Zepto, Blinkit stand-ins), prices an
 
 Then open http://localhost:3000 - the app shows its main screen. No `.env` file and no keys are needed.
 
+A GitHub Actions workflow (`.github/workflows/verify.yml`) verifies clean startup on every push: it builds the image, runs `docker compose up`, and checks the app answers on port 3000 with no keys and no env file.
+
 Without Docker, just open `index.html` in Chrome (voice input needs Chrome; everything else works without a mic through the tap-to-pick fallback).
 
 ## What works in the demo
